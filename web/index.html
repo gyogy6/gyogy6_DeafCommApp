@@ -1,0 +1,640 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src 'self' file:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>はなすボード</title>
+<style>
+:root {
+  --paper: #f2efe8; --paper-2: #faf8f4; --paper-3: #e6e2d9;
+  --ink: #2a2d31; --ink-2: #565a60; --ink-3: #a9a59d;
+  --accent: #9c4a33; --accent-2: #f0ddd3;
+  --big: clamp(28px, 7.4vw, 46px);
+  --body: clamp(19px, 4.8vw, 25px);
+  --btn: clamp(18px, 4.6vw, 22px);
+  --small: clamp(15px, 3.8vw, 17px);
+}
+body.s0 { --big: clamp(24px, 6.4vw, 38px); --body: clamp(17px, 4.3vw, 21px); --btn: clamp(16px, 4.2vw, 20px); --small: clamp(14px, 3.6vw, 16px); }
+body.s2 { --big: clamp(34px, 9vw, 60px); --body: clamp(22px, 5.6vw, 30px); --btn: clamp(19px, 5vw, 25px); --small: clamp(16px, 4vw, 19px); }
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); color: var(--ink);
+  font-family: "BIZ UDPGothic", "BIZ UDGothic", "Noto Sans JP", "Noto Sans CJK JP", "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif;
+  font-weight: 500; letter-spacing: .02em; -webkit-font-smoothing: antialiased; }
+.hidden { display: none !important; }
+.ic { width: 1.3em; height: 1.3em; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+.btn { font: inherit; font-size: var(--btn); font-weight: 700; letter-spacing: .03em; line-height: 1.2;
+  display: inline-flex; align-items: center; justify-content: center; gap: .45em; text-align: center;
+  min-height: 64px; padding: 8px 16px; border-radius: 16px; cursor: pointer; touch-action: manipulation; user-select: none;
+  color: var(--ink); background: var(--paper-2); border: 2px solid var(--ink-3);
+  transition: transform .08s ease, background-color .12s ease; }
+.btn:active { transform: scale(.97); background: var(--paper-3); }
+.btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.btn:disabled { opacity: .35; }
+.btn.fill { background: var(--ink); color: var(--paper-2); border-color: var(--ink); }
+.btn.fill:active { background: #45494f; }
+.btn.accent { background: var(--accent); color: var(--paper-2); border-color: var(--accent); }
+.btn.accent:active { background: #7f3a27; }
+.btn.off { background: var(--paper-3); border-color: var(--paper-3); color: var(--ink-2); }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; background: var(--paper-3); border-radius: 18px; }
+.seg .btn { min-height: 56px; background: transparent; border-color: transparent; white-space: nowrap; padding: 6px 8px; }
+.seg .btn.on { background: var(--ink); color: var(--paper-2); border-color: var(--ink); }
+.seg .btn.on::before { content: "✓"; }
+
+#app { height: 100%; display: flex; flex-direction: column; }
+.half { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px; }
+.half.top { transform: rotate(180deg); }
+body.single .half.top { display: none; }
+.mid { flex: none; display: flex; align-items: center; gap: 10px; padding: 0 10px; }
+.mid::before, .mid::after { content: ""; flex: 1; height: 2px; background: var(--paper-3); border-radius: 2px; }
+.mid .btn { min-height: 48px; padding: 4px 14px; font-size: var(--small); }
+body.single .mid { order: 2; padding-bottom: 6px; }
+
+.log { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 2px; }
+.log > :first-child { margin-top: auto; }
+.line { max-width: 92%; display: flex; flex-direction: column; gap: 2px; }
+.line.mine { align-self: flex-end; align-items: flex-end; }
+.line.theirs { align-self: flex-start; align-items: flex-start; }
+.who { font-size: calc(var(--small) * .9); font-weight: 700; color: var(--ink-2); padding: 0 6px; display: none; }
+body.single .who { display: block; }
+.say { font-size: var(--body); font-weight: 600; line-height: 1.5; padding: 8px 14px; border-radius: 18px; word-break: break-all; }
+.line.theirs .say { background: var(--paper-2); border: 2px solid var(--ink-3); border-top-left-radius: 6px; }
+.line.mine .say { background: var(--paper-3); border: 2px solid var(--paper-3); border-top-right-radius: 6px; }
+.line.latest .say { font-size: var(--big); font-weight: 700; line-height: 1.38; padding: 10px 16px; }
+.line.live .say { color: var(--ink-2); border-style: dashed; }
+.say img { max-height: 160px; max-width: 100%; display: block; border-radius: 10px; background: #fff; }
+.hint { margin: auto 0 0; color: var(--ink-2); font-size: var(--body); line-height: 1.6; text-align: center; padding: 8px; }
+.note { background: var(--paper-3); border-radius: 14px; padding: 10px 14px; font-size: var(--small); font-weight: 600; line-height: 1.55; }
+
+.state { min-height: 28px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: var(--small); font-weight: 700; color: var(--accent); }
+.pulse { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); animation: pulse 1.4s infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(156,74,51,.45); } 70% { box-shadow: 0 0 0 12px rgba(156,74,51,0); } 100% { box-shadow: 0 0 0 0 rgba(156,74,51,0); } }
+
+.ctl { flex: none; display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+.ctl .btn { min-height: 76px; }
+.ctl .talk { font-size: calc(var(--btn) + 2px); }
+body.single .ctl { grid-template-columns: 1fr 1fr .8fr; }
+body.single .ctl .btn { flex-direction: column; gap: 2px; white-space: nowrap; padding: 6px 4px; font-size: var(--btn); }
+
+.sheet { position: fixed; inset: 0; z-index: 10; background: var(--paper); display: flex; flex-direction: column; gap: 10px; padding: 10px; }
+.bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+.bar > :first-child { justify-self: start; } .bar > :last-child { justify-self: end; }
+.bar .btn { white-space: nowrap; }
+.bar h2 { margin: 0; text-align: center; font-size: calc(var(--btn) + 2px); font-weight: 700; }
+.scroll { flex: 1; overflow-y: auto; padding-bottom: 12px; }
+#wrHint { text-align: center; color: var(--ink-2); font-size: var(--small); font-weight: 600; margin: 0; }
+#input { flex: 1; resize: none; font: inherit; font-size: var(--big); font-weight: 700; line-height: 1.4; padding: 14px 16px;
+  border: 2px solid var(--ink-3); border-radius: 18px; background: var(--paper-2); color: var(--ink); min-height: 120px; }
+#input:focus { outline: none; border-color: var(--ink); }
+#input::placeholder { color: var(--ink-2); font-weight: 500; font-size: var(--body); }
+#drawPane { flex: 1; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.tools { display: flex; gap: 8px; flex-wrap: wrap; flex: none; }
+.tools .btn { flex: 1 1 140px; }
+#canvasWrap { flex: 1; border: 2px solid var(--ink-3); border-radius: 18px; overflow: hidden; background: #fff; }
+#canvas { width: 100%; height: 100%; display: block; touch-action: none; background: #fff; }
+#btnSend { min-height: 80px; font-size: calc(var(--btn) + 2px); flex: none; }
+#phrasePane { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+#tabs { display: flex; gap: 6px; overflow-x: auto; flex: none; padding: 4px; background: var(--paper-3); border-radius: 18px; }
+#tabs .btn { flex: none; min-height: 52px; background: transparent; border-color: transparent; }
+#tabs .btn.on { background: var(--ink); color: var(--paper-2); border-color: var(--ink); }
+#grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+#grid .btn { min-height: 92px; font-size: calc(var(--btn) + 2px); padding: 10px; }
+#grid .btn.add { border-style: dashed; color: var(--ink-2); font-size: var(--btn); }
+@media (min-width: 900px) { #grid { grid-template-columns: repeat(3, 1fr); } }
+.erow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; background: var(--paper-2); border: 1px solid var(--ink-3); border-radius: 16px; padding: 10px; margin-bottom: 8px; }
+.erow .t { grid-column: 1 / -1; font-size: var(--body); font-weight: 700; word-break: break-all; padding: 2px 4px; }
+.erow .btn { min-height: 56px; padding: 6px 4px; white-space: nowrap; }
+.erow .btn.fill { grid-column: span 2; }
+.phfoot { display: flex; gap: 8px; flex: none; }
+.phfoot .btn { flex: 1; min-height: 56px; font-size: var(--small); }
+#modal input { font: inherit; font-size: var(--body); font-weight: 600; min-height: 64px; border: 2px solid var(--ink-3); border-radius: 14px; padding: 8px 12px; background: #fff; color: var(--ink); }
+#modal input:focus { outline: none; border-color: var(--ink); }
+
+.card { background: var(--paper-2); border: 1px solid var(--ink-3); border-radius: 18px; padding: 16px; margin-bottom: 12px; }
+.card h3 { margin: 0 0 12px; font-size: var(--btn); font-weight: 700; }
+.card h4 { margin: 16px 0 8px; font-size: var(--small); font-weight: 700; color: var(--ink-2); }
+.card p { margin: 10px 0 0; font-size: var(--small); line-height: 1.7; color: var(--ink-2); }
+.card .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-top: 12px; }
+.kv { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--paper-3); font-size: var(--small); }
+.kv b.ng { color: var(--accent); }
+.warn { color: var(--accent) !important; font-weight: 700; }
+
+#modal { position: fixed; inset: 0; z-index: 40; background: rgba(42, 45, 49, .5); display: flex; align-items: center; justify-content: center; padding: 16px; }
+#modal .box { background: var(--paper-2); border-radius: 22px; padding: 20px; width: min(640px, 100%); display: flex; flex-direction: column; gap: 14px; }
+#modal h3 { margin: 0; font-size: calc(var(--btn) + 2px); }
+#modal p { margin: 0; font-size: var(--body); font-weight: 700; }
+#modal .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+</style>
+</head>
+<body class="s1">
+<script>
+window.addEventListener('error', function (e) {
+  var d = document.getElementById('jsErr');
+  if (!d) { d = document.createElement('pre'); d.id = 'jsErr'; document.body.appendChild(d); }
+  d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99;margin:0;padding:12px;background:#2a2d31;color:#faf8f4;font-size:13px;white-space:pre-wrap;max-height:40%;overflow:auto';
+  d.textContent += '画面の不具合：' + (e.message || '') + '（' + (e.lineno || '-') + ' 行）\n';
+});
+</script>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></symbol>
+  <symbol id="i-mic-off" viewBox="0 0 24 24"><path d="M9 5.5a3 3 0 0 1 6 0V11M15 14a3 3 0 0 1-6-1.5V9M5.5 11a6.5 6.5 0 0 0 10.6 5M18.5 11a6.4 6.4 0 0 1-.6 2.7M12 17.5V21M8.5 21h7M3 3l18 18"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5 4 20z"/><path d="M13.5 7l3 3"/></symbol>
+  <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M8.5 20h11M4.8 15.2l9.4-9.4a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L11 19.1a3 3 0 0 1-4.2 0l-2-2a1.4 1.4 0 0 1 0-1.9zM9 11l5 5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M10 11v6M14 11v6M6.5 7l1 12a2 2 0 0 0 2 1.8h5a2 2 0 0 0 2-1.8l1-12M9.5 7V4.5h5V7"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/><circle cx="12" cy="12" r="6.3"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+</defs></svg>
+
+<div id="app">
+  <section class="half top" data-side="you" aria-label="あなたの側（向かいの人が読む向き）">
+    <div class="log"></div>
+    <div class="state"></div>
+    <div class="ctl"></div>
+  </section>
+  <div class="mid"><button id="btnSettings" class="btn"><svg class="ic"><use href="#i-gear"/></svg>設定</button></div>
+  <section class="half bottom" data-side="me" aria-label="わたしの側">
+    <div class="log"></div>
+    <div class="state"></div>
+    <div class="ctl"></div>
+  </section>
+</div>
+
+<div id="write" class="sheet hidden">
+  <div class="bar">
+    <button id="wrBack" class="btn"><svg class="ic"><use href="#i-back"/></svg>もどる</button>
+    <h2 id="wrTitle">書く</h2>
+    <span></span>
+  </div>
+  <p id="wrHint"></p>
+  <div class="seg" role="radiogroup" aria-label="書きかた">
+    <button id="modeText" class="btn" role="radio">文字</button>
+    <button id="modeDraw" class="btn" role="radio">手書き</button>
+    <button id="modePhrase" class="btn" role="radio">定型文</button>
+  </div>
+  <div id="phrasePane" class="hidden">
+    <div id="tabs" role="tablist"></div>
+    <div class="scroll"><div id="grid"></div><div id="elist"></div></div>
+    <div class="phfoot">
+      <button id="phEdit" class="btn"></button>
+      <button id="phCats" class="btn hidden">分類の整理</button>
+    </div>
+  </div>
+  <textarea id="input" enterkeyhint="done" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="ここに書きます"></textarea>
+  <div id="drawPane" class="hidden">
+    <div class="tools">
+      <div class="seg" role="radiogroup" aria-label="道具" style="flex: 2 1 260px">
+        <button id="drPen" class="btn" role="radio"><svg class="ic"><use href="#i-pen"/></svg>ペン</button>
+        <button id="drEraser" class="btn" role="radio"><svg class="ic"><use href="#i-eraser"/></svg>消しゴム</button>
+      </div>
+      <button id="drClear" class="btn"><svg class="ic"><use href="#i-trash"/></svg>全部消す</button>
+    </div>
+    <div id="canvasWrap"><canvas id="canvas" aria-label="手書き。指で書けます"></canvas></div>
+  </div>
+  <button id="btnSend" class="btn fill"><svg class="ic"><use href="#i-eye"/></svg>見せる</button>
+</div>
+
+<div id="settings" class="sheet hidden">
+  <div class="bar"><button id="stBack" class="btn"><svg class="ic"><use href="#i-back"/></svg>もどる</button><h2>設定</h2><span></span></div>
+  <div class="scroll" id="stBody"></div>
+</div>
+
+<div id="modal" class="hidden">
+  <div class="box" role="dialog" aria-modal="true">
+    <h3 id="mdTitle"></h3>
+    <p id="mdMsg"></p>
+    <input id="mdInput" type="text" autocomplete="off" spellcheck="false">
+    <div class="acts"><button id="mdCancel" class="btn">やめる</button><button id="mdOk" class="btn accent"></button></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const SVGNS = 'http://www.w3.org/2000/svg';
+const icon = name => { const s = document.createElementNS(SVGNS, 'svg'); s.setAttribute('class', 'ic'); s.setAttribute('aria-hidden', 'true');
+  const u = document.createElementNS(SVGNS, 'use'); u.setAttribute('href', '#i-' + name); s.append(u); return s; };
+const el = (tag, props, ...kids) => {
+  const e = document.createElement(tag);
+  if (props) for (const k in props) {
+    const v = props[k]; if (v == null) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v);
+  }
+  for (const c of kids) if (c != null) e.append(c);
+  return e;
+};
+const btn = (cls, ic, label, onclick) => el('button', { class: 'btn ' + (cls || ''), onclick }, ic ? icon(ic) : null, label);
+const setBtn = (b, ic, label) => { b.textContent = ''; if (ic) b.append(icon(ic)); b.append(el('span', { text: label })); };
+const show = (id, on) => $(id).classList.toggle('hidden', !on);
+const isOpen = id => !$(id).classList.contains('hidden');
+const newId = () => Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+let lastTap = 0; const guard = fn => (...a) => { const t = Date.now(); if (t - lastTap < 350) return; lastTap = t; fn(...a); };
+const NAME = { me: 'わたし', you: 'あなた' };
+
+const hasNative = typeof window.Bridge !== 'undefined';
+const Store = {
+  read(n) { try { return hasNative ? Bridge.read(n) : localStorage.getItem('dc_' + n); } catch (e) { return null; } },
+  write(n, s) { try { if (hasNative) return Bridge.write(n, s); localStorage.setItem('dc_' + n, s); return true; } catch (e) { return false; } },
+  remove(n) { try { hasNative ? Bridge.remove(n) : localStorage.removeItem('dc_' + n); } catch (e) {} },
+  list() { try { return hasNative ? JSON.parse(Bridge.list()) : Object.keys(localStorage).filter(k => k.startsWith('dc_')).map(k => k.slice(3)); } catch (e) { return []; } },
+  json(n, fb) { try { const s = this.read(n); return s ? JSON.parse(s) : fb; } catch (e) { return fb; } },
+};
+
+const S = {
+  settings: Object.assign({ size: 1, layout: 'face', days: 0, secure: true, allowCloud: false }, Store.json('settings.json', {})),
+  history: Store.json('history.json', []),
+  listen: null,
+  partial: '',
+  note: '',
+  status: {}, statusLoaded: false, model: null, modelMsg: '',
+  writer: 'me', mode: 'text',
+};
+S.history = S.history.map(e => (e.who === 'cg' ? Object.assign(e, { who: 'me' }) : e.who === 'me' && e.kind && e.kind !== 'recognized' && !e.v2 ? Object.assign(e, { who: 'you' }) : e));
+const saveSettings = () => Store.write('settings.json', JSON.stringify(S.settings));
+const saveHistory = () => Store.write('history.json', JSON.stringify(S.history));
+
+const Native = (() => {
+  if (hasNative) {
+    return {
+      status: () => { try { return JSON.parse(Bridge.status()); } catch (e) { return {}; } },
+      start: c => Bridge.startListening(!!c), stop: () => Bridge.stopListening(), cancel: () => Bridge.cancelListening(),
+      setSecure: on => Bridge.setSecure(!!on),
+      checkModel: () => Bridge.checkJaModel(), downloadModel: () => Bridge.downloadJaModel(), openApp: () => Bridge.openAppSettings(),
+    };
+  }
+  const send = ev => setTimeout(() => window.onNative && window.onNative(ev), 0);
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null;
+  return {
+    status: () => ({ sdk: 0, onDevice: !!SR, anyRecognizer: !!SR, mic: 'ask' }),
+    start() {
+      if (!SR) { send({ type: 'rec-error', reason: 'noRecognizer' }); return; }
+      rec = new SR(); rec.lang = 'ja-JP'; rec.interimResults = true; let last = '';
+      rec.onresult = e => { const r = e.results[e.results.length - 1]; last = r[0].transcript;
+        send(r.isFinal ? { type: 'rec-final', text: last } : { type: 'rec-partial', text: last }); };
+      rec.onerror = e => send({ type: 'rec-error', reason: e.error === 'no-speech' ? 'notHeard' : 'other' });
+      rec.onend = () => { if (!last) send({ type: 'rec-error', reason: 'notHeard' }); };
+      rec.start(); send({ type: 'rec-start' });
+    },
+    stop() { rec && rec.stop(); }, cancel() { if (rec) { rec.onend = null; rec.abort(); rec = null; } },
+    setSecure() {}, checkModel() { send({ type: 'model', state: 'unknown' }); }, downloadModel() {}, openApp() {},
+  };
+})();
+
+const recUsable = () => !S.statusLoaded || S.status.onDevice || (S.settings.allowCloud && S.status.anyRecognizer);
+const REC_MSG = {
+  noOnDevice: 'この端末では、ネットなしで声を文字にできません。「書く」で伝えてください。',
+  noRecognizer: 'この端末には、声を文字にする仕組みがありません。「書く」で伝えてください。',
+  language: '日本語の音声データが入っていません。設定の「日本語データを入れる」を押してください（ネットが必要です）。',
+  network: 'ネットなしでは聞き取れませんでした。設定で、日本語の音声データを確かめてください。',
+  mic: 'マイクが許可されていません。もう一度「話す」を押して、許可してください。',
+  micBlocked: 'マイクが許可されていません。設定の「アプリの権限」から許可してください。',
+  busy: '少し待ってから、もう一度「話す」を押してください。',
+  audio: 'マイクを使えませんでした。もう一度「話す」を押してください。',
+};
+
+const halves = () => document.querySelectorAll('.half');
+const imgCache = {};
+const imageOf = e => (e.id in imgCache ? imgCache[e.id] : (imgCache[e.id] = Store.read('img-' + e.id + '.txt')));
+
+function lineEl(side, who, content, cls) {
+  const mine = S.settings.layout === 'face' ? who === side : who === 'me';
+  return el('div', { class: 'line ' + (mine ? 'mine' : 'theirs') + (cls ? ' ' + cls : '') },
+    el('div', { class: 'who', text: NAME[who] }), el('div', { class: 'say' }, content));
+}
+
+function renderLogs() {
+  const recent = S.history.slice(-60);
+  halves().forEach(h => {
+    const side = h.dataset.side, log = h.querySelector('.log');
+    log.textContent = '';
+    if (!recent.length && !S.listen) {
+      log.append(el('p', { class: 'hint', text: S.settings.layout === 'face'
+        ? '「話す」を押して話すと、ここに文字が出ます。向かいの人の画面にも、同じ文字が出ます。'
+        : '「わたしが話す」か「あなたが話す」を押して話すと、ここに文字が出ます。' }));
+    }
+    recent.forEach((e, i) => {
+      const latest = i === recent.length - 1 && !S.partial;
+      const content = e.img ? (imageOf(e) ? el('img', { src: imageOf(e), alt: '手書き' }) : '（手書き）') : e.text;
+      log.append(lineEl(side, e.who, content, latest ? 'latest' : ''));
+    });
+    if (S.listen && S.partial) log.append(lineEl(side, S.listen, S.partial, 'latest live'));
+    if (S.note) log.append(el('div', { class: 'note', text: S.note }));
+    log.scrollTop = log.scrollHeight;
+  });
+}
+
+function renderControls() {
+  const single = S.settings.layout === 'single';
+  document.body.classList.toggle('single', single);
+  halves().forEach(h => {
+    const side = h.dataset.side, ctl = h.querySelector('.ctl'), st = h.querySelector('.state');
+    ctl.textContent = ''; st.textContent = '';
+    if (S.listen) st.append(el('span', { class: 'pulse' }), NAME[S.listen] + 'の声を聞いています');
+    const talk = who => {
+      const on = S.listen === who;
+      const b = el('button', { class: 'btn talk ' + (on ? 'accent' : recUsable() ? 'fill' : 'off') });
+      setBtn(b, on ? 'stop' : recUsable() ? 'mic' : 'mic-off', on ? '止める' : !recUsable() ? '声は使えません' : single ? NAME[who] + 'が話す' : '話す');
+      b.onclick = guard(() => toggleTalk(who));
+      return b;
+    };
+    if (single) ctl.append(talk('me'), talk('you'));
+    else ctl.append(talk(side));
+    const w = btn('', 'pen', '書く', () => openWrite(single ? null : side));
+    ctl.append(w);
+  });
+}
+
+function renderAll() { document.body.classList.remove('s0', 's1', 's2'); document.body.classList.add('s' + S.settings.size); renderControls(); renderLogs(); }
+
+let restartTimer = null;
+function toggleTalk(who) {
+  if (S.listen === who) { stopListening(); return; }
+  if (!recUsable()) {
+    S.note = REC_MSG[S.status.anyRecognizer ? 'noOnDevice' : 'noRecognizer'] + (S.status.anyRecognizer ? '（設定で「通常の機能も使う」にすると使えることがあります。その場合、声が端末の外に送られることがあります）' : '');
+    renderLogs(); return;
+  }
+  if (S.listen) Native.cancel();
+  S.listen = who; S.partial = ''; S.note = '';
+  renderAll();
+  Native.start(S.settings.allowCloud);
+}
+function stopListening() {
+  clearTimeout(restartTimer);
+  const had = S.listen; S.listen = null;
+  if (S.partial.trim() && had) addEntry(had, 'speech', S.partial.trim());
+  S.partial = '';
+  Native.cancel();
+  renderAll();
+}
+function continueListening() {
+  clearTimeout(restartTimer);
+  if (!S.listen) return;
+  restartTimer = setTimeout(() => { if (S.listen) Native.start(S.settings.allowCloud); }, 250);
+}
+
+function addEntry(who, kind, text, imgData) {
+  const e = { id: newId(), t: Date.now(), who, kind, text, v2: true };
+  if (imgData) {
+    e.img = true;
+    if (!Store.write('img-' + e.id + '.txt', imgData)) { e.img = false; e.text = '（手書きを保存できませんでした）'; }
+    else imgCache[e.id] = imgData;
+  }
+  S.history.push(e); saveHistory();
+}
+
+window.onNative = ev => {
+  switch (ev.type) {
+    case 'status': S.status = Object.assign({}, S.status, ev); S.statusLoaded = true; renderControls(); break;
+    case 'rec-partial': if (S.listen) { S.partial = ev.text; renderLogs(); } break;
+    case 'rec-final': {
+      const t = (ev.text || '').trim();
+      if (S.listen && t) addEntry(S.listen, 'speech', t);
+      S.partial = ''; renderLogs(); continueListening(); break;
+    }
+    case 'rec-error':
+      if (!S.listen) break;
+      if (ev.reason === 'notHeard') { if (S.partial.trim()) addEntry(S.listen, 'speech', S.partial.trim()); S.partial = ''; renderLogs(); continueListening(); break; }
+      if (ev.reason === 'paused') { stopListening(); break; }
+      S.note = REC_MSG[ev.reason] || '聞き取りが止まりました。もう一度「話す」を押してください。';
+      S.listen = null; S.partial = ''; renderAll(); break;
+    case 'model': S.model = ev.state; if (isOpen('settings')) renderSettings(); break;
+    case 'model-download':
+      S.modelMsg = ev.ok ? 'ダウンロードを頼みました。数分かかることがあります。少ししてから「もう一度確かめる」を押してください。' : 'この端末では、アプリからダウンロードを頼めません。';
+      if (isOpen('settings')) renderSettings(); break;
+  }
+};
+
+let modalResolve = null;
+function modal(title, msg, opts) {
+  $('mdTitle').textContent = title; $('mdMsg').textContent = msg || ''; show('mdMsg', !!msg);
+  const inp = $('mdInput'); show('mdInput', !!opts.input); inp.value = opts.value || '';
+  setBtn($('mdOk'), opts.input ? 'save' : 'trash', opts.ok);
+  $('mdOk').className = 'btn ' + (opts.input ? 'fill' : 'accent');
+  show('modal', true);
+  if (opts.input) setTimeout(() => inp.focus(), 60);
+  return new Promise(res => { modalResolve = res; });
+}
+function closeModal(v) { show('modal', false); $('mdInput').blur(); const r = modalResolve; modalResolve = null; r && r(v); }
+$('mdOk').onclick = () => closeModal($('mdInput').classList.contains('hidden') ? true : $('mdInput').value.trim());
+$('mdCancel').onclick = () => closeModal(false);
+$('mdInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) $('mdOk').click(); });
+const confirmBox = (title, msg, ok) => modal(title, msg, { ok }).then(v => v === true);
+const askText = (title, value) => modal(title, '', { input: true, value, ok: '保存' }).then(v => (typeof v === 'string' && v ? v : null));
+
+const DEFAULT_PHRASES = [
+  ['返事', ['はい', 'いいえ', 'わかりました', 'わかりません', 'もう一度言ってください', 'ゆっくり話してください', '書いてください', 'ちょっと待ってください']],
+  ['あいさつ', ['おはよう', 'こんにちは', 'ありがとう', 'おやすみなさい', 'いってきます', 'ただいま']],
+  ['体調', ['元気です', '疲れました', '眠いです', '寒いです', '暑いです', '痛いところがあります', '気分が悪いです']],
+  ['食事', ['おなかがすきました', 'のどがかわきました', 'おいしいです', 'もういりません', 'お茶をください']],
+  ['予定', ['今日の予定は？', '何時ですか？', '出かけます', 'もうすぐ帰ります', 'あとで話しましょう']],
+].map(([name, items]) => ({ id: newId(), name, items: items.map(text => ({ id: newId(), text })) }));
+S.phrases = Store.json('phrases.json', null) || DEFAULT_PHRASES;
+S.cat = 0; S.phEditing = false; S.catsMode = false;
+const savePhrases = () => Store.write('phrases.json', JSON.stringify(S.phrases));
+if (!Store.read('phrases.json')) savePhrases();
+const curCat = () => S.phrases[Math.min(S.cat, S.phrases.length - 1)];
+function movePos(arr, i, d) { const j = i + d; if (j < 0 || j >= arr.length) return false; [arr[i], arr[j]] = [arr[j], arr[i]]; return true; }
+function renderPhrases() {
+  if (S.cat >= S.phrases.length) S.cat = Math.max(0, S.phrases.length - 1);
+  const E = $('phEdit');
+  E.className = 'btn' + (S.phEditing ? ' fill' : '');
+  setBtn(E, S.phEditing ? 'save' : 'pen', S.phEditing ? '直し終わる' : '定型文を直す');
+  show('phCats', S.phEditing);
+  const tabs = $('tabs'); tabs.textContent = '';
+  S.phrases.forEach((c, i) => tabs.append(el('button', { class: 'btn' + (i === S.cat ? ' on' : ''), role: 'tab', 'aria-selected': String(i === S.cat), text: c.name,
+    onclick: () => { S.cat = i; renderPhrases(); } })));
+  const grid = $('grid'), list = $('elist'); grid.textContent = ''; list.textContent = '';
+  if (S.catsMode) { renderCats(list); return; }
+  const c = curCat();
+  if (!c) { list.append(el('p', { class: 'hint', text: '「定型文を直す」→「分類の整理」で分類を作れます。' })); return; }
+  if (!S.phEditing) {
+    c.items.forEach(p => grid.append(el('button', { class: 'btn', text: p.text, onclick: guard(() => sendPhrase(p.text)) })));
+    grid.append(el('button', { class: 'btn add', onclick: addPhrase }, icon('pen'), '文を追加'));
+    return;
+  }
+  c.items.forEach((p, i) => list.append(el('div', { class: 'erow' },
+    el('span', { class: 't', text: p.text }),
+    btn('', null, '直す', async () => { const v = await askText('文を直す', p.text); if (v) { p.text = v; savePhrases(); renderPhrases(); } }),
+    btn('', null, '上へ', () => { movePos(c.items, i, -1); savePhrases(); renderPhrases(); }),
+    btn('', null, '下へ', () => { movePos(c.items, i, 1); savePhrases(); renderPhrases(); }),
+    btn('accent', null, '消す', async () => { if (await confirmBox('この文を消しますか', p.text, '消す')) { c.items.splice(i, 1); savePhrases(); renderPhrases(); } }))));
+  list.append(el('div', { class: 'erow' }, btn('fill', 'pen', '文を追加', addPhrase)));
+}
+function renderCats(list) {
+  S.phrases.forEach((c, i) => list.append(el('div', { class: 'erow' },
+    el('span', { class: 't', text: c.name + '（' + c.items.length + '）' }),
+    btn('', null, '名前', async () => { const v = await askText('分類の名前', c.name); if (v) { c.name = v; savePhrases(); renderPhrases(); } }),
+    btn('', null, '前へ', () => { movePos(S.phrases, i, -1); savePhrases(); renderPhrases(); }),
+    btn('', null, '後へ', () => { movePos(S.phrases, i, 1); savePhrases(); renderPhrases(); }),
+    btn('accent', null, '消す', async () => { if (await confirmBox('この分類と中の文をすべて消しますか', c.name, '消す')) { S.phrases.splice(i, 1); S.cat = 0; savePhrases(); renderPhrases(); } }))));
+  list.append(el('div', { class: 'erow' },
+    btn('fill', 'pen', '分類を追加', async () => { const v = await askText('分類を追加', ''); if (v) { S.phrases.push({ id: newId(), name: v, items: [] }); S.cat = S.phrases.length - 1; savePhrases(); renderPhrases(); } }),
+    btn('', 'back', '定型文にもどる', () => { S.catsMode = false; renderPhrases(); })));
+}
+async function addPhrase() {
+  let c = curCat();
+  if (!c) { S.phrases.push({ id: newId(), name: 'よく使う', items: [] }); S.cat = 0; c = curCat(); }
+  const v = await askText('「' + c.name + '」に文を追加', '');
+  if (v) { c.items.push({ id: newId(), text: v }); savePhrases(); renderPhrases(); }
+}
+function sendPhrase(text) { addEntry(S.writer, 'phrase', text); closeWrite(); renderLogs(); }
+$('phEdit').onclick = () => { S.phEditing = !S.phEditing; S.catsMode = false; renderPhrases(); };
+$('phCats').onclick = () => { S.catsMode = true; renderPhrases(); };
+
+const cv = $('canvas'), cx = cv.getContext('2d');
+let drawMode = 'pen', inked = false, drawing = null, fixedWriter = null;
+function openWrite(side) {
+  if (S.listen) stopListening();
+  fixedWriter = side; S.writer = side || 'me';
+  show('write', true); renderWrite();
+  if (S.mode === 'text') setTimeout(() => $('input').focus(), 80);
+}
+function closeWrite() { show('write', false); $('input').blur(); }
+async function leaveWrite() {
+  const dirty = (S.mode === 'text' && $('input').value.trim()) || (S.mode === 'draw' && inked);
+  if (dirty && !(await confirmBox('書いたものを消して戻りますか', '', '消して戻る'))) return;
+  $('input').value = ''; clearCanvas(); closeWrite();
+}
+function renderWrite() {
+  const segOn = (id, on) => { $(id).classList.toggle('on', on); $(id).setAttribute('aria-checked', String(on)); };
+  segOn('modeText', S.mode === 'text'); segOn('modeDraw', S.mode === 'draw'); segOn('modePhrase', S.mode === 'phrase');
+  segOn('drPen', drawMode === 'pen'); segOn('drEraser', drawMode === 'eraser');
+  show('input', S.mode === 'text'); show('drawPane', S.mode === 'draw');
+  show('phrasePane', S.mode === 'phrase'); show('btnSend', S.mode !== 'phrase');
+  if (S.mode === 'phrase') renderPhrases();
+  $('wrTitle').textContent = NAME[S.writer] + 'が書く';
+  $('wrHint').textContent = fixedWriter === 'you' ? '端末を自分のほうに向けて書いてください。' : '';
+  show('wrHint', fixedWriter === 'you');
+  $('btnSend').disabled = S.mode === 'draw' ? !inked : !$('input').value.trim();
+  if (S.mode === 'draw') requestAnimationFrame(sizeCanvas);
+}
+function sizeCanvas() {
+  const r = $('canvasWrap').getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+  if (w && h && (cv.width !== w || cv.height !== h)) {
+    const keep = inked ? cx.getImageData(0, 0, cv.width, cv.height) : null;
+    cv.width = w; cv.height = h; if (keep) cx.putImageData(keep, 0, 0);
+  }
+}
+function clearCanvas() { cx.clearRect(0, 0, cv.width, cv.height); inked = false; if (isOpen('write')) renderWrite(); }
+function pt(e) { const r = cv.getBoundingClientRect(), k = cv.width / r.width; return [(e.clientX - r.left) * k, (e.clientY - r.top) * k]; }
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId);
+  const k = cv.width / cv.getBoundingClientRect().width;
+  drawing = { id: e.pointerId, p: pt(e) };
+  cx.globalCompositeOperation = drawMode === 'pen' ? 'source-over' : 'destination-out';
+  cx.strokeStyle = cx.fillStyle = '#2a2d31'; cx.lineCap = 'round'; cx.lineJoin = 'round';
+  cx.lineWidth = (drawMode === 'pen' ? 7 : 44) * k;
+  cx.beginPath(); cx.arc(drawing.p[0], drawing.p[1], cx.lineWidth / 2, 0, Math.PI * 2); cx.fill();
+  if (drawMode === 'pen' && !inked) { inked = true; renderWrite(); }
+});
+cv.addEventListener('pointermove', e => {
+  if (!drawing || e.pointerId !== drawing.id) return;
+  const p = pt(e); cx.beginPath(); cx.moveTo(drawing.p[0], drawing.p[1]); cx.lineTo(p[0], p[1]); cx.stroke(); drawing.p = p;
+});
+const endStroke = e => { if (drawing && e.pointerId === drawing.id) drawing = null; };
+cv.addEventListener('pointerup', endStroke); cv.addEventListener('pointercancel', endStroke);
+function sendWrite() {
+  if (S.mode === 'draw') {
+    if (!inked) return;
+    const s = Math.min(1, 1400 / Math.max(cv.width, cv.height));
+    const out = document.createElement('canvas'); out.width = Math.round(cv.width * s); out.height = Math.round(cv.height * s);
+    const o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, out.width, out.height); o.drawImage(cv, 0, 0, out.width, out.height);
+    addEntry(S.writer, 'drawing', '（手書き）', out.toDataURL('image/png'));
+    clearCanvas();
+  } else {
+    const t = $('input').value.trim(); if (!t) return;
+    addEntry(S.writer, 'typed', t); $('input').value = '';
+  }
+  closeWrite(); renderLogs();
+}
+$('wrBack').onclick = leaveWrite;
+$('modeText').onclick = () => { S.mode = 'text'; renderWrite(); setTimeout(() => $('input').focus(), 50); };
+$('modeDraw').onclick = () => { S.mode = 'draw'; $('input').blur(); renderWrite(); };
+$('modePhrase').onclick = () => { S.mode = 'phrase'; S.phEditing = false; S.catsMode = false; $('input').blur(); renderWrite(); };
+$('drPen').onclick = () => { drawMode = 'pen'; renderWrite(); };
+$('drEraser').onclick = () => { drawMode = 'eraser'; renderWrite(); };
+$('drClear').onclick = clearCanvas;
+$('btnSend').onclick = guard(sendWrite);
+$('input').addEventListener('input', renderWrite);
+
+function seg(cur, opts, onPick, label) {
+  return el('div', { class: 'seg', role: 'radiogroup', 'aria-label': label },
+    ...opts.map(([v, t]) => el('button', { class: 'btn' + (v === cur ? ' on' : ''), role: 'radio', 'aria-checked': String(v === cur), text: t, onclick: () => onPick(v) })));
+}
+const kv = (k, v, ng) => el('div', { class: 'kv' }, el('span', { text: k }), el('b', { class: ng ? 'ng' : null, text: v }));
+const MODEL = { installed: '入っています', pending: 'ダウンロード中', downloadable: '入っていません', unsupported: '日本語に未対応', none: 'この端末にはありません', unknown: 'この端末では確かめられません' };
+function openSettings() { if (S.listen) stopListening(); show('settings', true); refreshStatus(); Native.checkModel(); renderSettings(); }
+function closeSettings() { show('settings', false); refreshStatus(); renderAll(); }
+function renderSettings() {
+  const st = S.settings, b = $('stBody'), keep = b.scrollTop; b.textContent = '';
+  const set = (k, v) => { st[k] = v; saveSettings(); if (k === 'secure') Native.setSecure(v); renderAll(); renderSettings(); };
+  b.append(el('div', { class: 'card' }, el('h3', { text: '文字の大きさ' }),
+    seg(st.size, [[0, '大'], [1, '特大'], [2, '最大']], v => set('size', v), '文字の大きさ')));
+  b.append(el('div', { class: 'card' }, el('h3', { text: '画面' }),
+    seg(st.layout, [['face', '向かい合わせ'], ['single', 'ひとつの画面']], v => set('layout', v), '画面'),
+    el('p', { text: '向かい合わせ：端末をテーブルに置き、上半分を向かいの人に向けて使います。ひとつの画面：端末を手に持って、2 人で見るときに。' })));
+  b.append(el('div', { class: 'card' }, el('h3', { text: '声を文字にする' }),
+    kv('ネットなしで使えるか', S.status.onDevice ? '使えます' : '使えません', !S.status.onDevice),
+    kv('日本語のデータ', S.model ? MODEL[S.model] || S.model : '確認中', /downloadable|unsupported|none/.test(S.model || '')),
+    kv('マイク', S.status.mic === 'granted' ? '許可済み' : 'まだ許可していません'),
+    S.modelMsg ? el('p', { text: S.modelMsg }) : null,
+    el('div', { class: 'row' },
+      btn('fill', null, '日本語データを入れる', () => Native.downloadModel()),
+      btn('', null, 'もう一度確かめる', () => { S.modelMsg = ''; refreshStatus(); Native.checkModel(); renderSettings(); }),
+      btn('', null, 'アプリの権限', () => Native.openApp())),
+    el('p', { text: '日本語データを入れるときだけ、ネットが必要です。ネットなしで声を文字にできるのは、Android 12 以上で、端末に仕組みがある場合です。' }),
+    el('h4', { text: '端末内で使えないとき' }),
+    seg(st.allowCloud, [[false, '使わない（安全）'], [true, '通常の機能も使う']], v => set('allowCloud', v), '端末内で使えないとき'),
+    el('p', { class: 'warn', text: '「通常の機能も使う」にすると、ネットにつながっているとき、声が端末の外（音声認識の会社）に送られることがあります。' })));
+  b.append(el('div', { class: 'card' }, el('h3', { text: '記録' }),
+    el('h4', { text: '会話を残す期間' }),
+    seg(st.days, [[0, 'ずっと'], [1, '1日'], [7, '7日'], [30, '30日']], v => { set('days', v); purgeOld(); renderLogs(); }, '会話を残す期間'),
+    el('h4', { text: 'ほかの画面に写さない（アプリ一覧・スクリーンショット）' }),
+    seg(st.secure, [[true, '写さない'], [false, '写してよい']], v => set('secure', v), 'ほかの画面に写さない'),
+    el('p', { text: 'このアプリはインターネットにつながる権限を持っていません。会話はこの端末の中だけに保存し、バックアップや機種変更の移行にも入りません。' }),
+    el('div', { class: 'row' }, btn('accent', 'trash', '会話をすべて消す', async () => {
+      if (await confirmBox('会話をすべて消しますか', '元に戻せません。', 'すべて消す')) { clearHistory(); renderLogs(); }
+    }))));
+  b.scrollTop = keep;
+}
+function refreshStatus() { S.status = Native.status(); S.statusLoaded = true; }
+function clearHistory() {
+  for (const n of Store.list()) if (/^img-.*\.txt$/.test(n)) Store.remove(n);
+  S.history = []; for (const k in imgCache) delete imgCache[k]; saveHistory();
+}
+function purgeOld() {
+  const days = S.settings.days; if (!days) return;
+  const cut = Date.now() - days * 86400000, keep = [];
+  for (const e of S.history) { if (e.t >= cut) keep.push(e); else if (e.img) { Store.remove('img-' + e.id + '.txt'); delete imgCache[e.id]; } }
+  if (keep.length !== S.history.length) { S.history = keep; saveHistory(); }
+}
+$('btnSettings').onclick = openSettings;
+$('stBack').onclick = closeSettings;
+
+window.onBack = () => {
+  if (isOpen('modal')) { closeModal(false); return true; }
+  if (isOpen('write') && S.mode === 'phrase' && (S.phEditing || S.catsMode)) { S.phEditing = false; S.catsMode = false; renderPhrases(); return true; }
+  if (isOpen('write')) { leaveWrite(); return true; }
+  if (isOpen('settings')) { closeSettings(); return true; }
+  if (S.listen) { stopListening(); return true; }
+  return false;
+};
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { purgeOld(); refreshStatus(); renderAll(); } });
+window.addEventListener('resize', () => { if (isOpen('write') && S.mode === 'draw') sizeCanvas(); });
+
+Native.setSecure(S.settings.secure);
+purgeOld();
+refreshStatus();
+renderAll();
+</script>
+</body>
+</html>

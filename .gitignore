@@ -1,0 +1,6 @@
+__pycache__/
+*.apk
+node_modules/
+dist/
+build/
+*.blend1
